@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>誕生日カレンダー（.ics）一括作成ツール（毎年繰り返し・終日）</title>
+  <style>
+    /* ===== Theme & Reset ===== */
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --primary: #1a73e8;
+      --primary-hover: #1557b0;
+      --accent-bg: #eef5fe;
+      --accent-border: #93c5fd;
+      --accent-hover: #dbeafe;
+      --success: #0f766e;
+      --success-bg: #f0fdfa;
+      --error: #b91c1c;
+      --error-bg: #fef2f2;
+      --warn-bg: #fffbeb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* ===== Layout & Cards ===== */
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 14px;
+    }
+
+    /* ===== Buttons ===== */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-accent {
+      border-color: var(--accent-border);
+      background: var(--accent-bg);
+      color: var(--primary);
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--primary);
+    }
+
+    .btn-danger-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 9px;
+      font-size: 0.84rem;
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--error-bg);
+      color: var(--error);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* ===== Options & Status ===== */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 0;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+    }
+
+    .status {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .status.success {
+      display: block;
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid #99f6e4;
+    }
+
+    .status.error {
+      display: block;
+      background: var(--error-bg);
+      color: var(--error);
+      border: 1px solid #fecaca;
+    }
+
+    /* ===== Editor Table ===== */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 440px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th,
+    td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f9fafb;
+      position: sticky;
+      top: 0;
+      font-weight: 700;
+      z-index: 1;
+      white-space: nowrap;
+    }
+
+    tr.row-invalid {
+      background-color: var(--warn-bg);
+    }
+
+    .cell-input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      background: transparent;
+      color: var(--text);
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .cell-input:hover {
+      border-color: var(--border);
+      background: #fff;
+    }
+
+    .cell-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+    }
+
+    .cell-input.invalid-field {
+      border-color: #f87171;
+      background: #fff;
+    }
+
+    .col-num {
+      width: 44px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .col-subject {
+      min-width: 190px;
+    }
+
+    .col-date {
+      width: 155px;
+    }
+
+    .col-end {
+      width: 115px;
+      color: var(--muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .col-desc {
+      min-width: 210px;
+    }
+
+    .col-action {
+      width: 64px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    /* ===== Badges & Hints ===== */
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .badge.warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .hint-list {
+      margin: 0;
+      padding-left: 1.25rem;
+      font-size: 0.88rem;
+      color: #374151;
+    }
+
+    .hint-list li {
+      margin-bottom: 4px;
+    }
+
+    code {
+      background: #f3f4f6;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>誕生日カレンダー（.ics）一括作成ツール</h1>
+      <p class="subtitle">友人やキャラクターなどの誕生日リストを作成し、「終日」＋「毎年繰り返し（RRULE:FREQ=YEARLY）」付きの .ics ファイルを一括出力します。</p>
+    </header>
+
+    <section class="card" id="editorCard">
+      <div class="card-title">
+        <div class="header-actions">
+          <span>1. 誕生日リスト作成（有効 <span id="validCount">0</span> 件 / 全 <span id="totalCount">0</span> 行）</span>
+          <span class="badge">終日 / 毎年繰り返し (FREQ=YEARLY)</span>
+          <span class="badge warn" id="invalidBadge" hidden>未入力・日付不正 <span id="invalidCount">0</span> 行</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-accent" id="addRowBtn">＋ 行を追加</button>
+          <button type="button" class="btn" id="clearBtn" disabled>すべてクリア</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th class="col-subject">名前・タイトル（Subject）</th>
+              <th class="col-date">誕生日（Start Date）</th>
+              <th class="col-end">終了日（翌日）</th>
+              <th class="col-desc">説明・メモ（Description）</th>
+              <th class="col-action">操作</th>
+            </tr>
+          </thead>
+          <tbody id="editorBody">
+            <tr>
+              <td colspan="6" class="empty-state">
+                右上の「＋ 行を追加」から誕生日データを入力してください。
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="exportCard">
+      <div class="card-title">
+        <span>2. 出力設定・ダウンロード</span>
+      </div>
+
+      <div class="options-grid">
+        <div class="field">
+          <label for="suffixInput">出力時のタイトル末尾追記（任意）</label>
+          <input type="text" id="suffixInput" placeholder="例:  誕生日（空欄なら表のまま）" />
+        </div>
+        <div class="field">
+          <label for="outputNameInput">出力ファイル名</label>
+          <input type="text" id="outputNameInput" value="birthdays.ics" />
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button type="button" class="btn btn-primary" id="downloadIcsBtn" disabled>
+          .ics ファイルをダウンロード
+        </button>
+        <button type="button" class="btn" id="exportCsvBtn" disabled>
+          リストをCSVで保存
+        </button>
+      </div>
+
+      <div id="statusBox" class="status" role="status"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>仕様とGoogleカレンダーへの取り込み手順</span>
+      </div>
+      <ul class="hint-list">
+        <li><strong>リスト作成・編集：</strong>「＋ 行を追加」で行を増やし、テーブル内のセルから名前・誕生日・メモを直接入力できます。「出力時のタイトル末尾追記」の内容は <code>.ics</code> 出力および「リストをCSVで保存」に反映されます。</li>
+        <li><strong>終日・毎年繰り返し仕様：</strong>RFC 5545準拠で <code>DTSTART;VALUE=DATE</code> に開始日、<code>DTEND;VALUE=DATE</code> に開始日の翌日を設定し、<code>RRULE:FREQ=YEARLY</code>・<code>TRANSP:TRANSPARENT</code>・改行コード <code>CRLF</code> で出力します。</li>
+        <li><strong>取り込み先サブカレンダーの指定：</strong>Googleカレンダー（PC版）の「設定」＞「インポート / エクスポート」で、<strong>「カレンダーに追加」のプルダウンから必ず目的のサブカレンダー</strong>を選択してインポートしてください。</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ===== Config ===== */
+      const CONFIG = {
+        DEFAULT_OUTPUT_NAME: "birthdays.ics",
+        DEFAULT_BASE_NAME: "birthdays",
+        ICS_PRODID: "-//Birthday Scheduler ICS Generator//JP",
+        UID_DOMAIN: "birthday-ics-tool",
+        EMPTY_TABLE_MESSAGE: "右上の「＋ 行を追加」から誕生日データを入力してください。",
+        ONE_DAY_MS: 24 * 60 * 60 * 1000,
+        CSV_HEADER: "Subject,Start Date,End Date,All Day Event,Description",
+      };
+
+      /* ===== DOM References ===== */
+      const dom = {
+        editorBody: document.getElementById("editorBody"),
+        validCount: document.getElementById("validCount"),
+        totalCount: document.getElementById("totalCount"),
+        invalidBadge: document.getElementById("invalidBadge"),
+        invalidCount: document.getElementById("invalidCount"),
+        addRowBtn: document.getElementById("addRowBtn"),
+        clearBtn: document.getElementById("clearBtn"),
+        suffixInput: document.getElementById("suffixInput"),
+        outputNameInput: document.getElementById("outputNameInput"),
+        downloadIcsBtn: document.getElementById("downloadIcsBtn"),
+        exportCsvBtn: document.getElementById("exportCsvBtn"),
+        statusBox: document.getElementById("statusBox"),
+      };
+
+      /* ===== State ===== */
+      const state = {
+        // { id: string, subject: string, date: string (YYYY-MM-DD), description: string }[]
+        rows: [],
+        nextRowId: 1,
+      };
+
+      /* ===== Utilities ===== */
+      function parseDateParts(raw) {
+        const cleaned = String(raw ?? "").trim();
+        const match = cleaned.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+        if (!match) return null;
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const date = new Date(Date.UTC(year, month - 1, day));
+
+        if (
+          date.getUTCFullYear() !== year ||
+          date.getUTCMonth() !== month - 1 ||
+          date.getUTCDate() !== day
+        ) {
+          return null;
+        }
+        return date;
+      }
+
+      function addDaysUtc(utcDate, days) {
+        return new Date(utcDate.getTime() + days * CONFIG.ONE_DAY_MS);
+      }
+
+      function pad2(value) {
+        return String(value).padStart(2, "0");
+      }
+
+      function pad4(value) {
+        return String(value).padStart(4, "0");
+      }
+
+      function formatIcsDate(utcDate) {
+        return `${pad4(utcDate.getUTCFullYear())}${pad2(utcDate.getUTCMonth() + 1)}${pad2(utcDate.getUTCDate())}`;
+      }
+
+      function formatDisplayDate(utcDate) {
+        return `${pad4(utcDate.getUTCFullYear())}/${pad2(utcDate.getUTCMonth() + 1)}/${pad2(utcDate.getUTCDate())}`;
+      }
+
+      function formatUtcTimestamp(date) {
+        return (
+          `${pad4(date.getUTCFullYear())}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}` +
+          `T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`
+        );
+      }
+
+      function escapeIcsText(text) {
+        return String(text ?? "")
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\r\n/g, "\\n")
+          .replace(/\n/g, "\\n")
+          .replace(/\r/g, "\\n");
+      }
+
+      function escapeCsvCell(value) {
+        const str = String(value ?? "");
+        if (/[",\r\n]/.test(str)) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      }
+
+      function generateUuid() {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+          return crypto.randomUUID();
+        }
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      function resolveOutputFileName(rawName, ext) {
+        const normalizedExt = ext.startsWith(".") ? ext : `.${ext}`;
+        const trimmed = String(rawName ?? "").trim();
+        const baseName = trimmed.replace(/\.(ics|csv)$/i, "") || CONFIG.DEFAULT_BASE_NAME;
+        return `${baseName}${normalizedExt}`;
+      }
+
+      function downloadBlob(content, mimeType, fileName) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      /* ===== Domain Logic ===== */
+      function createRowItem(subject = "", date = "", description = "") {
+        return {
+          id: String(state.nextRowId++),
+          subject,
+          date,
+          description,
+        };
+      }
+
+      function validateRow(row) {
+        const hasSubject = row.subject.trim().length > 0;
+        const startDate = parseDateParts(row.date);
+        return {
+          hasSubject,
+          startDate,
+          isValid: hasSubject && Boolean(startDate),
+        };
+      }
+
+      function getValidEvents() {
+        const suffix = dom.suffixInput.value;
+        const events = [];
+
+        for (const row of state.rows) {
+          const { startDate, isValid } = validateRow(row);
+          if (!isValid) continue;
+
+          const trimmedSubject = row.subject.trim();
+          const endDate = addDaysUtc(startDate, 1);
+
+          events.push({
+            summary: suffix ? `${trimmedSubject}${suffix}` : trimmedSubject,
+            dtstart: formatIcsDate(startDate),
+            dtend: formatIcsDate(endDate),
+            description: row.description.trim(),
+          });
+        }
+
+        return events;
+      }
+
+      function buildIcsContent(events) {
+        const dtstamp = formatUtcTimestamp(new Date());
+        const lines = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          `PRODID:${CONFIG.ICS_PRODID}`,
+          "CALSCALE:GREGORIAN",
+          "METHOD:PUBLISH",
+        ];
+
+        for (const ev of events) {
+          lines.push(
+            "BEGIN:VEVENT",
+            `UID:${generateUuid()}@${CONFIG.UID_DOMAIN}`,
+            `DTSTAMP:${dtstamp}`,
+            `DTSTART;VALUE=DATE:${ev.dtstart}`,
+            `DTEND;VALUE=DATE:${ev.dtend}`,
+            "RRULE:FREQ=YEARLY",
+            `SUMMARY:${escapeIcsText(ev.summary)}`
+          );
+
+          if (ev.description) {
+            lines.push(`DESCRIPTION:${escapeIcsText(ev.description)}`);
+          }
+
+          lines.push("TRANSP:TRANSPARENT", "END:VEVENT");
+        }
+
+        lines.push("END:VCALENDAR");
+        return lines.join("\r\n") + "\r\n";
+      }
+
+      function buildCsvContent(rows, suffix) {
+        const lines = [CONFIG.CSV_HEADER];
+
+        for (const row of rows) {
+          const rawSubject = row.subject.trim();
+          const finalSubject = rawSubject && suffix ? `${rawSubject}${suffix}` : rawSubject;
+          const parsedDate = parseDateParts(row.date);
+          const formattedDate = parsedDate ? formatDisplayDate(parsedDate) : row.date.trim();
+
+          lines.push(
+            [
+              escapeCsvCell(finalSubject),
+              escapeCsvCell(formattedDate),
+              escapeCsvCell(formattedDate),
+              "True",
+              escapeCsvCell(row.description.trim()),
+            ].join(",")
+          );
+        }
+
+        return "\uFEFF" + lines.join("\r\n") + "\r\n";
+      }
+
+      /* ===== UI Rendering & Status ===== */
+      function showStatus(message, type) {
+        dom.statusBox.textContent = message;
+        dom.statusBox.className = `status ${type}`;
+      }
+
+      function clearStatus() {
+        dom.statusBox.textContent = "";
+        dom.statusBox.className = "status";
+      }
+
+      function syncUiState() {
+        let validCount = 0;
+        let invalidCount = 0;
+
+        const trList = dom.editorBody.querySelectorAll("tr[data-row-id]");
+        state.rows.forEach((row, index) => {
+          const { hasSubject, startDate, isValid } = validateRow(row);
+          if (isValid) {
+            validCount++;
+          } else {
+            invalidCount++;
+          }
+
+          const tr = trList[index];
+          if (!tr) return;
+
+          tr.classList.toggle("row-invalid", !isValid);
+
+          const numCell = tr.querySelector(".col-num");
+          if (numCell) numCell.textContent = String(index + 1);
+
+          const subjectInput = tr.querySelector(".js-subject");
+          if (subjectInput) subjectInput.classList.toggle("invalid-field", !hasSubject);
+
+          const dateInput = tr.querySelector(".js-date");
+          if (dateInput) dateInput.classList.toggle("invalid-field", !startDate);
+
+          const endCell = tr.querySelector(".col-end");
+          if (endCell) {
+            endCell.textContent = startDate ? formatDisplayDate(addDaysUtc(startDate, 1)) : "—";
+          }
+        });
+
+        dom.validCount.textContent = String(validCount);
+        dom.totalCount.textContent = String(state.rows.length);
+        dom.invalidCount.textContent = String(invalidCount);
+        dom.invalidBadge.hidden = invalidCount === 0;
+
+        const hasRows = state.rows.length > 0;
+        dom.clearBtn.disabled = !hasRows;
+        dom.exportCsvBtn.disabled = !hasRows;
+        dom.downloadIcsBtn.disabled = validCount === 0;
+      }
+
+      function createRowElement(row, index) {
+        const tr = document.createElement("tr");
+        tr.dataset.rowId = row.id;
+
+        const tdNum = document.createElement("td");
+        tdNum.className = "col-num";
+        tdNum.textContent = String(index + 1);
+
+        const tdSubject = document.createElement("td");
+        tdSubject.className = "col-subject";
+        const inputSubject = document.createElement("input");
+        inputSubject.type = "text";
+        inputSubject.className = "cell-input js-subject";
+        inputSubject.placeholder = "例: キャラA 誕生日";
+        inputSubject.value = row.subject;
+        inputSubject.addEventListener("input", (e) => {
+          row.subject = e.target.value;
+          syncUiState();
+        });
+        tdSubject.appendChild(inputSubject);
+
+        const tdDate = document.createElement("td");
+        tdDate.className = "col-date";
+        const inputDate = document.createElement("input");
+        inputDate.type = "date";
+        inputDate.className = "cell-input js-date";
+        inputDate.value = row.date;
+        inputDate.addEventListener("input", (e) => {
+          row.date = e.target.value;
+          syncUiState();
+        });
+        tdDate.appendChild(inputDate);
+
+        const tdEnd = document.createElement("td");
+        tdEnd.className = "col-end";
+        tdEnd.textContent = "—";
+
+        const tdDesc = document.createElement("td");
+        tdDesc.className = "col-desc";
+        const inputDesc = document.createElement("input");
+        inputDesc.type = "text";
+        inputDesc.className = "cell-input js-desc";
+        inputDesc.placeholder = "作品名・メモ（任意）";
+        inputDesc.value = row.description;
+        inputDesc.addEventListener("input", (e) => {
+          row.description = e.target.value;
+        });
+        tdDesc.appendChild(inputDesc);
+
+        const tdAction = document.createElement("td");
+        tdAction.className = "col-action";
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-danger-ghost";
+        delBtn.title = "この行を削除";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", () => {
+          state.rows = state.rows.filter((item) => item.id !== row.id);
+          renderEditorTable(false);
+          clearStatus();
+        });
+        tdAction.appendChild(delBtn);
+
+        tr.append(tdNum, tdSubject, tdDate, tdEnd, tdDesc, tdAction);
+        return tr;
+      }
+
+      function renderEditorTable(focusLastRow = false) {
+        dom.editorBody.innerHTML = "";
+
+        if (state.rows.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.className = "empty-state";
+          td.textContent = CONFIG.EMPTY_TABLE_MESSAGE;
+          tr.appendChild(td);
+          dom.editorBody.appendChild(tr);
+          syncUiState();
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        state.rows.forEach((row, index) => {
+          fragment.appendChild(createRowElement(row, index));
+        });
+        dom.editorBody.appendChild(fragment);
+
+        syncUiState();
+
+        if (focusLastRow) {
+          const lastInput = dom.editorBody.querySelector("tr:last-child .js-subject");
+          if (lastInput) lastInput.focus();
+        }
+      }
+
+      /* ===== Event Binding & Initialization ===== */
+      function bindEvents() {
+        dom.addRowBtn.addEventListener("click", () => {
+          const currentYear = new Date().getFullYear();
+          state.rows.push(createRowItem("", `${currentYear}-01-01`, ""));
+          renderEditorTable(true);
+          clearStatus();
+        });
+
+        dom.clearBtn.addEventListener("click", () => {
+          state.rows = [];
+          dom.outputNameInput.value = CONFIG.DEFAULT_OUTPUT_NAME;
+          renderEditorTable(false);
+          clearStatus();
+        });
+
+        dom.downloadIcsBtn.addEventListener("click", () => {
+          const events = getValidEvents();
+          if (events.length === 0) return;
+
+          const fileName = resolveOutputFileName(dom.outputNameInput.value, ".ics");
+          const icsContent = buildIcsContent(events);
+          downloadBlob(icsContent, "text/calendar;charset=utf-8", fileName);
+          showStatus(`「${fileName}」（${events.length} 件）をダウンロードしました。`, "success");
+        });
+
+        dom.exportCsvBtn.addEventListener("click", () => {
+          if (state.rows.length === 0) return;
+
+          const fileName = resolveOutputFileName(dom.outputNameInput.value, ".csv");
+          const csvContent = buildCsvContent(state.rows, dom.suffixInput.value);
+          downloadBlob(csvContent, "text/csv;charset=utf-8", fileName);
+          showStatus(`「${fileName}」（${state.rows.length} 行）を保存しました。`, "success");
+        });
+      }
+
+      function init() {
+        bindEvents();
+        syncUiState();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
